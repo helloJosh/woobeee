@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 type Query = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
-export default async function BlogPage({ searchParams }: { searchParams: Query }) {
+export default async function BlogPage(props: { searchParams: Promise<Query> }) {
+    const searchParams = await props.searchParams
     const categoryRaw = one(searchParams.category)
     const category = categoryRaw && !Number.isNaN(Number(categoryRaw)) ? Number(categoryRaw) : undefined
 

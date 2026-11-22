@@ -1,15 +1,10 @@
 "use client"
 
+import { useParams } from "next/navigation"
 import PostDetail from "@/components/post-detail"
 
-interface PostPageProps {
-  params: {
-    postId: string
-  }
-}
+export default function PostPage() {
+  const params = useParams<{ postId: string }>()
 
-export default function PostPage({ params }: PostPageProps) {
-  const { postId } = params
-
-  return <PostDetail postId={Number(postId)} />
+  return <PostDetail postId={Number(params.postId)} />
 }

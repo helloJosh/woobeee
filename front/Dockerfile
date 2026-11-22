@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# front (Next.js 14) 이미지.
+# front (Next.js 16) 이미지.
 # 빌드 컨텍스트는 front/ 디렉터리다(백엔드 모듈이 필요 없다):
 #
 #   docker build -t woobeee/front:latest \

@@ -2,9 +2,6 @@
 const MVC_ORIGIN = process.env.MVC_ORIGIN || "http://localhost:8000"
 
 const nextConfig = {
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   typescript: {
     ignoreBuildErrors: true,
   },

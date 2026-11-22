@@ -29,7 +29,7 @@ app-mvc → MinIO :9000 (S3Client, 블로킹) — 프로필/게시글 이미지
 | --- | --- | --- | --- |
 | `core` | 순수 라이브러리 (웹 스택 무의존) | `ApiResponse`, 토큰 계약(`AuthTokenType`/`TokenMetadata`), `RedisTokenStore` | — |
 | `app-mvc` | Boot + `starter-webmvc` + JPA | auth(토큰 발급·로그인·OAuth) + blog + schedule + pokemon, Flyway 소유 | core |
-| `front` | Next.js 14 | rewrites로 `app-mvc` 프록시. 화면 전체(블로그·일정·공동구매·마이페이지) | — |
+| `front` | Next.js 16 | rewrites로 `app-mvc` 프록시. 화면 전체(블로그·일정·공동구매·마이페이지) | — |
 
 - `core` 는 공유 계약 모듈로 남아 있지만 지금은 `app-mvc` 만 소비한다.
 - 스키마: Flyway가 단일 소스(`app-mvc/src/main/resources/db/migration/`). JPA는 `validate`

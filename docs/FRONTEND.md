@@ -1,12 +1,12 @@
 # FRONTEND
 
-프론트엔드는 `front/` 하위 Next.js 14 애플리케이션이다. 화면이 제공해야 할 제품 목표와 사용자
+프론트엔드는 `front/` 하위 Next.js 16 애플리케이션이다. 화면이 제공해야 할 제품 목표와 사용자
 여정은 [`front/PRD.md`](front/PRD.md)에 있고, 이 문서는 **구현 기준**을 다룬다.
 
 ## 기술 스택
 
-- Next.js 14 App Router
-- React 18
+- Next.js 16 App Router
+- React 19
 - TypeScript (`strict: true`)
 - Tailwind CSS
 - Radix UI 기반 컴포넌트

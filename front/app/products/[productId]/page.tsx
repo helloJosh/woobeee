@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import {
   ArrowLeft,
@@ -50,7 +50,8 @@ const galleryImages = (product: ProductSummary): string[] => {
   return Array.from(new Set(candidates))
 }
 
-export default function ProductDetailPage({ params }: { params: { productId: string } }) {
+export default function ProductDetailPage() {
+  const params = useParams<{ productId: string }>()
   const productId = Number(params.productId)
   const router = useRouter()
   const { isAuthenticated, memberId } = useAuth()

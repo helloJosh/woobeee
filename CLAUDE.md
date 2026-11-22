@@ -6,7 +6,7 @@
 
 - **구조**: Maven 멀티모듈 (`core` / `app-mvc` / `front`), Java 25, Spring Boot 4.0.5
 - **백엔드**: `auth`·`blog`·`schedule`·`pokemon`·`ai` = Spring MVC + JPA (`app-mvc` :8000) 단일 앱. 전에 있던 `game`(WebFlux/R2DBC/WebSocket, `app-webflux`)은 제거했다(`V26__drop_game.sql`)
-- **프론트엔드**: `front/` Next.js 14 + React 18 + TypeScript + Tailwind (shadcn/ui, Radix) + vitest. rewrites로 백엔드(app-mvc)를 단일 오리진화
+- **프론트엔드**: `front/` Next.js 16 + React 19 + TypeScript + Tailwind (shadcn/ui, Radix) + vitest. rewrites로 백엔드(app-mvc)를 단일 오리진화
 - **데이터/인프라**: PostgreSQL :9432(공유), Redis :9379(공유 토큰), MinIO :9000, Kafka :8010/8011 + UI :8090(`ai` 요청 전달 전용, ADR-005), Google OAuth
 - **전신**: `art-market-place` 단일 모듈 모놀리스. product/cart 도메인은 폐기했다.
 
