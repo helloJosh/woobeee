@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# app-mvc / front 이미지를 멀티플랫폼(linux/amd64 + linux/arm64)으로 빌드한다.
+# app-mvc / front / ai-worker 이미지를 멀티플랫폼(linux/amd64 + linux/arm64)으로 빌드한다.
 #
-#   scripts/docker-build.sh [app-mvc|front|all]      # 기본 all
+#   scripts/docker-build.sh [app-mvc|front|ai-worker|all]      # 기본 all
 #
 # 출력 모드 — 멀티플랫폼 이미지는 로컬 `docker images` 에 담을 수 없어서 목적지를 골라야 한다:
 #
@@ -36,7 +36,7 @@ PREFIX="${REGISTRY:+${REGISTRY%/}/}woobeee"
 MVC_ORIGIN="${MVC_ORIGIN:-http://app-mvc:8000}"
 NEXT_PUBLIC_GOOGLE_CLIENT_ID="${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}"
 
-case "$TARGET" in app-mvc|front|all) ;; *) echo "usage: $0 [app-mvc|front|all]" >&2; exit 2 ;; esac
+case "$TARGET" in app-mvc|front|ai-worker|all) ;; *) echo "usage: $0 [app-mvc|front|ai-worker|all]" >&2; exit 2 ;; esac
 
 if [[ "${PUSH:-}" == 1 && -z "${REGISTRY:-}" ]]; then
   echo "PUSH=1 에는 REGISTRY 가 필요하다. 예) REGISTRY=ghcr.io/helloJosh PUSH=1 $0" >&2
@@ -79,6 +79,14 @@ build_front() {
     -t "$PREFIX/front:$TAG" front
 }
 
+build_ai_worker() {
+  echo ">> ai-worker → $PREFIX/ai-worker:$TAG"
+  # shellcheck disable=SC2046
+  docker buildx build --builder "$BUILDER" $(output_args ai-worker) \
+    -t "$PREFIX/ai-worker:$TAG" ai-worker
+}
+
 [[ "$TARGET" == app-mvc || "$TARGET" == all ]] && build_app_mvc
 [[ "$TARGET" == front   || "$TARGET" == all ]] && build_front
+[[ "$TARGET" == ai-worker || "$TARGET" == all ]] && build_ai_worker
 echo ">> 완료"
