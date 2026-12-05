@@ -35,6 +35,7 @@
 | Google callback 처리 | `POST /api/auth/callback-google` |
 | access token 발급 | `POST /api/auth/access-tokens` |
 | refresh token 재발급 | `POST /api/auth/refresh-tokens` |
+| 로그아웃 (토큰 무효화) | `POST /api/auth/logout` |
 | 내 프로필 조회 | `GET /api/auth/me` |
 | 프로필 이미지 업로드 URL 발급 | `POST /api/auth/me/profile-image/presigned-url` |
 | 프로필 이미지 등록/교체 | `PUT /api/auth/me/profile-image` |
@@ -71,6 +72,7 @@
 - 타입별 TTL은 `AuthTokenType`이 정의한다.
 - **refresh 재발급 시 디바이스 일치를 검증**한다. role 없음/디바이스 불일치/만료는 `401 Unauthorized`로 거절한다. IP 불일치는 현재 경고 후속 처리(TODO)로 두고 거절하지 않는다. 상세: [`adr/ADR-001-authdevice.md`](adr/ADR-001-authdevice.md).
 - 재발급에 성공하면 사용한 refresh token은 즉시 삭제(rotation)한다.
+- **로그아웃은 서버가 토큰을 지운다.** `POST /api/auth/logout` 이 `Authorization` 의 access token 과 본문의 refresh token 을 Redis 에서 삭제한다. 브라우저가 토큰을 지우는 것은 뒷정리일 뿐이고, 삭제된 토큰은 어디에 복사돼 있든 통과하지 못한다. 토큰 값을 가진 쪽만 그 토큰을 지울 수 있으므로 별도 인증을 요구하지 않고, 이미 만료·삭제된 토큰이어도 성공으로 응답한다(멱등).
 
 ## 인수 기준 (Acceptance Criteria)
 
@@ -99,6 +101,8 @@
 | AUTH-AC-19 | 프로필 이미지를 설정하지 않았으면 `profileImageUrl` 이 `null` 이다 — 없는 오브젝트를 가리키는 URL 을 내리면 화면에 깨진 이미지가 뜬다 | `MemberProfileImageServiceTest` |
 | AUTH-AC-21 | 로그인 콜백에서 google subject 가 미등록이면 **바로 회원가입**해 토큰을 발급한다 — `ROLE_MEMBER`, `active=true`, 약관·개인정보 동의 `true`. 닉네임은 Google 이름 → 이메일 @ 앞 → `Google 사용자` 순으로 고르고 60자로 자른다 | `AuthServiceTest` |
 | AUTH-AC-20 | presigned URL 의 TTL 은 버킷(1시간)보다 **길어야** 한다. 같으면 시간 끝에 들어온 방문자가 곧 만료되는 URL 을 받아 이미지가 깨진다 — 기본 24시간이므로 최악의 남은 유효기간은 23시간이고, 설정이 이를 어기면 기동 시 터진다 | `PresignedUrlFactoryTest` |
+| AUTH-AC-22 | `POST /api/auth/logout` 은 `Authorization` 의 access token 과 본문의 refresh token 을 저장소에서 삭제한다 — 이후 그 토큰으로는 인증도 재발급도 되지 않는다 | `TokenServiceTest`, `TokenGenerateControllerTest` |
+| AUTH-AC-23 | 로그아웃은 멱등이다. access token 이 없거나 이미 만료됐어도 `200` 이고, 그때도 본문의 refresh token 은 삭제한다 — access 가 먼저 죽은 뒤 로그아웃해도 30일짜리 refresh 가 남으면 안 된다. 본문이 없어도 `200` | `TokenServiceTest`, `TokenGenerateControllerTest` |
 
 ## 설정
 

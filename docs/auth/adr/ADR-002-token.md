@@ -18,6 +18,7 @@ access/refresh token이 필요하다. 선택지는 (a) 서명 기반 stateless J
 - TTL은 `AuthTokenType`이 정의: **ACCESS 15분, REFRESH 30일**.
 - 검증은 Redis 조회로 수행하며, 잔여 TTL이 0 이하이면 무효로 본다.
 - 재발급 시 기존 refresh 토큰을 삭제(회전)하고, 삭제 시 역방향 키가 현재 토큰과 같을 때만 함께 제거한다.
+- 로그아웃(`POST /api/auth/logout`)은 access/refresh 토큰 키를 삭제한다. 2026-12-06 전에는 이 엔드포인트가 없어 로그아웃이 브라우저의 토큰 삭제에 그쳤다 — 즉시 무효화가 가능한 구조였지만 쓰이지 않았다.
 
 ## 근거
 

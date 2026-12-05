@@ -458,16 +458,31 @@ export const authAPI = {
         return json
     },
 
-    // 로그아웃
+    /**
+     * 로그아웃. 서버가 두 토큰을 Redis 에서 지워야 진짜 로그아웃이다 — 브라우저에서만 지우면
+     * 복사된 토큰이 TTL(리프레시는 30일)까지 살아 있다.
+     *
+     * <p>액세스 토큰은 헤더로, 리프레시 토큰은 본문으로 보낸다. 액세스 토큰이 이미 만료돼
+     * 없어도 리프레시 토큰은 보내야 한다(AUTH-AC-23). 서버 호출이 실패해도 로컬 토큰은
+     * 반드시 지운다 — 네트워크가 끊겼다고 로그아웃 버튼이 듣지 않으면 안 된다.
+     */
     logout: async () => {
-        await fetch(`${API_BASE_URL}/api/auth/logout`, {
-            method: "GET",
-            credentials: "include",
-            headers: {
-                "X-Lang": getLanguage(),
-            },
-        })
-        tokenManager.removeToken()
+        const accessToken = tokenManager.getToken()
+        const refreshToken = tokenManager.getRefreshToken()
+        try {
+            await fetch(`${API_BASE_URL}/api/auth/logout`, {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Lang": getLanguage(),
+                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+                },
+                body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+            })
+        } finally {
+            tokenManager.removeToken()
+        }
     },
 
     me: async (): Promise<MemberProfile> => {

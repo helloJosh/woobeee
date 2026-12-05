@@ -41,6 +41,22 @@ public class TokenService {
         return response;
     }
 
+    /**
+     * 세션을 서버에서 끝낸다(AUTH-AC-22). 브라우저가 토큰을 지우는 것만으로는 복사된 토큰이
+     * TTL 까지 살아 있다 — 키를 지워야 로그아웃이 로그인과 같은 곳에서 결정된다.
+     *
+     * <p>둘은 서로 독립이다. access 가 먼저 만료돼 비어 있어도 refresh 는 지운다(AUTH-AC-23).
+     * 토큰 값을 가진 쪽만 그 토큰을 지울 수 있으므로 소유자 검증은 따로 하지 않는다.
+     */
+    public void logout(String accessToken, String refreshToken) {
+        if (StringUtils.hasText(accessToken)) {
+            tokenStore.delete(accessToken, AuthTokenType.ACCESS);
+        }
+        if (StringUtils.hasText(refreshToken)) {
+            tokenStore.delete(refreshToken, AuthTokenType.REFRESH);
+        }
+    }
+
     private TokenResponse createAndStoreTokens(TokenMetadata metadata) {
         String accessToken = tokenGenerator.nextToken();
         String refreshToken = tokenGenerator.nextToken();

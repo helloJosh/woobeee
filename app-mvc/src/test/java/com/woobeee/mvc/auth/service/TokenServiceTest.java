@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -124,5 +125,31 @@ class TokenServiceTest {
                 .hasMessageContaining("Invalid refresh token");
 
         verify(tokenStore, never()).delete("missing", AuthTokenType.REFRESH);
+    }
+
+    // AUTH-AC-22
+    @Test
+    void logoutDeletesBothAccessAndRefreshTokens() {
+        tokenService.logout("access-1", "refresh-1");
+
+        verify(tokenStore).delete("access-1", AuthTokenType.ACCESS);
+        verify(tokenStore).delete("refresh-1", AuthTokenType.REFRESH);
+    }
+
+    // AUTH-AC-23: access 가 먼저 만료돼 헤더가 비어도 30일짜리 refresh 는 지워져야 한다.
+    @Test
+    void logoutWithoutAccessTokenStillDeletesRefreshToken() {
+        tokenService.logout(null, "refresh-1");
+
+        verify(tokenStore).delete("refresh-1", AuthTokenType.REFRESH);
+        verify(tokenStore, never()).delete(null, AuthTokenType.ACCESS);
+    }
+
+    // AUTH-AC-23
+    @Test
+    void logoutWithNoTokensTouchesNothing() {
+        tokenService.logout(" ", null);
+
+        verifyNoInteractions(tokenStore);
     }
 }

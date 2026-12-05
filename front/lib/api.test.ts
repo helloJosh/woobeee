@@ -184,3 +184,52 @@ describe("post detail request cancellation", () => {
         errorSpy.mockRestore()
     })
 })
+
+/**
+ * AUTH-AC-22·23. 로그아웃은 서버에 두 토큰을 넘겨 지우게 해야 한다. 예전에는 서버에 없는
+ * `GET /api/auth/logout` 을 불러 404 를 받고 localStorage 만 비웠다 — 복사된 토큰은 그대로
+ * 살아 있었다.
+ */
+describe("authAPI.logout", () => {
+    beforeEach(() => {
+        seedBrowser()
+    })
+
+    it("posts the access token in the header and the refresh token in the body", async () => {
+        const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }))
+        ;(globalThis as any).fetch = fetchSpy
+
+        await authAPI.logout()
+
+        const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
+        expect(url).toBe("/api/auth/logout")
+        expect(init.method).toBe("POST")
+        expect((init.headers as Record<string, string>).Authorization).toBe("Bearer stale-access")
+        expect(JSON.parse(init.body as string)).toEqual({ refreshToken: "stale-refresh" })
+        expect(store.has("accessToken")).toBe(false)
+        expect(store.has("refreshToken")).toBe(false)
+    })
+
+    it("still sends the refresh token when the access token is already gone", async () => {
+        store.delete("accessToken")
+        const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }))
+        ;(globalThis as any).fetch = fetchSpy
+
+        await authAPI.logout()
+
+        const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
+        expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+        expect(JSON.parse(init.body as string)).toEqual({ refreshToken: "stale-refresh" })
+    })
+
+    it("clears local tokens even when the server call fails", async () => {
+        ;(globalThis as any).fetch = vi.fn(async () => {
+            throw new Error("network down")
+        })
+
+        await expect(authAPI.logout()).rejects.toThrow("network down")
+
+        expect(store.has("accessToken")).toBe(false)
+        expect(store.has("refreshToken")).toBe(false)
+    })
+})

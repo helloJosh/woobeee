@@ -96,4 +96,28 @@ class TokenGenerateControllerTest {
 
         verifyNoInteractions(tokenService);
     }
+
+    // AUTH-AC-22
+    @Test
+    void logoutRevokesBearerAccessTokenAndBodyRefreshToken() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer access-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"refresh-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.header.isSuccessful").value(true))
+                .andExpect(jsonPath("$.header.message").value("Logged out"));
+
+        verify(tokenService).logout("access-token", "refresh-token");
+    }
+
+    // AUTH-AC-23: 헤더도 본문도 없어도 200 — 이미 끝난 세션의 로그아웃이 실패로 보이면 안 된다.
+    @Test
+    void logoutWithoutHeaderOrBodyStillSucceeds() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.header.isSuccessful").value(true));
+
+        verify(tokenService).logout(null, null);
+    }
 }
