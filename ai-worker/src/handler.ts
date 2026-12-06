@@ -1,4 +1,4 @@
-import type { InternalApi } from "./internalApi.js";
+import type { InternalApi, RunMetrics } from "./internalApi.js";
 
 export interface RunInput {
   requestId: string;
@@ -9,7 +9,9 @@ export interface RunInput {
   dir: string;
 }
 
-export type RunResult = { ok: true; summary: string } | { ok: false; error: string };
+export type RunResult =
+  | { ok: true; summary: string; metrics?: RunMetrics }
+  | { ok: false; error: string; metrics?: RunMetrics };
 
 export interface HandlerDeps {
   api: InternalApi;
@@ -49,10 +51,10 @@ export async function handleEvent(deps: HandlerDeps, event: { requestId: string 
     }
 
     if (result.ok) {
-      await deps.api.complete(event.requestId, claim.attempt, result.summary);
+      await deps.api.complete(event.requestId, claim.attempt, result.summary, result.metrics);
       return "done";
     }
-    await deps.api.fail(event.requestId, claim.attempt, result.error);
+    await deps.api.fail(event.requestId, claim.attempt, result.error, result.metrics);
     return "failed";
   } finally {
     await deps.rm(dir);

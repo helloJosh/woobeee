@@ -72,9 +72,9 @@ DB 를 쓰는 테스트는 `@ActiveProfiles("test")` 로 **`market_test`** 만 �
 DB 에서는 남의 데이터 때문에 실패했다).
 
 ```bash
-./mvnw -pl core,app-mvc -am test   # (339개) PostgreSQL 이 떠 있어야 하고, market_test 가 있어야 한다. Redis 도 필요(통합 테스트가 앱 컨텍스트를 올린다)
+./mvnw -pl core,app-mvc -am test   # (349개) PostgreSQL 이 떠 있어야 하고, market_test 가 있어야 한다. Redis 도 필요(통합 테스트가 앱 컨텍스트를 올린다)
 cd front && npm test && npm run build          # (322개) npm test = tsc --noEmit → vitest run
-cd ai-worker && npm test && npm run build      # (58개) npm test = tsc --noEmit → vitest run. cmux 같은 환경에서는 `env -u NODE_OPTIONS` 를 앞에 붙인다
+cd ai-worker && npm test && npm run build      # (63개) npm test = tsc --noEmit → vitest run. cmux 같은 환경에서는 `env -u NODE_OPTIONS` 를 앞에 붙인다
 ```
 
 `front/package.json` 의 `test` 는 **타입 검사를 먼저** 돌리고 통과해야 vitest 로 넘어간다.
@@ -139,7 +139,7 @@ docker build -t woobeee/ai-worker:latest ai-worker/              # 컨텍스트 
 **경고: compose 의 `app-mvc` 서비스는 실제 `market` DB 에 붙고 부팅 때 Flyway 가 돈다.** 띄우는 것만으로
 밀린 마이그레이션이 그 DB 에 적용된다 — 특히 되돌릴 수 없는 컬럼·테이블 삭제 마이그레이션이 그렇다 — `V26__drop_game.sql`
 (`game_results` 등 삭제), `V27__pokemon_drop_fx.sql`(`pokemon_rounds`·`pokemon_orders` 의 환율·확정 원화 컬럼 삭제). 아래
-"DB 를 바꾸는 것은 먼저 확인받는다" 규칙의 대상이다. 새 테이블만 더하는 `V28__ai_requests.sql`(`ai_requests`·`ai_outbox`·`ai_request_actions`)도 같다 — 되돌릴 수는 있지만 적용 전에 SQL 을 보여주고 승인받는다.
+"DB 를 바꾸는 것은 먼저 확인받는다" 규칙의 대상이다. 새 테이블만 더하는 `V28__ai_requests.sql`(`ai_requests`·`ai_outbox`·`ai_request_actions`)과 `V29__ai_request_runs.sql`(`ai_request_runs`)도 같다 — 되돌릴 수는 있지만 적용 전에 SQL 을 보여주고 승인받는다.
 
 `-pl <module>` 단독 실행은 `com.woobeee:core` 가 로컬 리포에 설치돼 있어야 한다. 클린 클론에서는
 먼저 `./mvnw -pl core -am install -DskipTests` 를 한 번 실행한다.

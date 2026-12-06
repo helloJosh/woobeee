@@ -136,7 +136,69 @@ describe("runClaude", () => {
     const done = runClaude(INPUT, { ...DEPS, spawn: spawnReturning(child) });
     await finish(child, stream({ subtype: "success", is_error: false, result: "상품 3개를 제안했습니다" }));
 
-    await expect(done).resolves.toEqual({ ok: true, summary: "상품 3개를 제안했습니다" });
+    await expect(done).resolves.toMatchObject({ ok: true, summary: "상품 3개를 제안했습니다" });
+  });
+
+  /** 0, 41250, 41250, … — 시작 시각을 한 번 읽고 끝날 때 한 번 읽는다. */
+  const clock = (elapsedMs: number) => {
+    let first = true;
+    return () => {
+      if (first) { first = false; return 1_000; }
+      return 1_000 + elapsedMs;
+    };
+  };
+
+  it("AI_AC_21 attaches the tokens, cost and turns from the result event, and the wall-clock duration", async () => {
+    const child = fakeChild();
+    const done = runClaude(INPUT, { ...DEPS, spawn: spawnReturning(child), now: clock(41_250) });
+    await finish(child, stream({
+      is_error: false,
+      result: "끝",
+      duration_ms: 39_000, // claude 가 잰 값은 쓰지 않는다 — 워커가 잰 벽시계 시간을 쓴다
+      num_turns: 6,
+      total_cost_usd: 0.03125,
+      usage: { input_tokens: 1200, output_tokens: 340, cache_read_input_tokens: 9000, cache_creation_input_tokens: 150 },
+    }));
+
+    await expect(done).resolves.toEqual({
+      ok: true,
+      summary: "끝",
+      metrics: {
+        durationMs: 41_250,
+        numTurns: 6,
+        inputTokens: 1200,
+        outputTokens: 340,
+        cacheReadTokens: 9000,
+        cacheCreationTokens: 150,
+        costUsd: 0.03125,
+      },
+    });
+  });
+
+  it("AI_AC_21 leaves out what the result event does not say, and drops nonsense values", async () => {
+    const child = fakeChild();
+    const done = runClaude(INPUT, { ...DEPS, spawn: spawnReturning(child), now: clock(500) });
+    await finish(child, stream({
+      is_error: false,
+      result: "끝",
+      num_turns: "six",
+      total_cost_usd: -1,
+      usage: { input_tokens: 10, output_tokens: null },
+    }));
+
+    await expect(done).resolves.toEqual({ ok: true, summary: "끝", metrics: { durationMs: 500, inputTokens: 10 } });
+  });
+
+  it("AI_AC_21 keeps the usage of a run that claude reported as an error", async () => {
+    const child = fakeChild();
+    const done = runClaude(INPUT, { ...DEPS, spawn: spawnReturning(child), now: clock(2_000) });
+    await finish(child, stream({ is_error: true, result: "max turns", num_turns: 12, usage: { input_tokens: 77, output_tokens: 5 } }), 1);
+
+    await expect(done).resolves.toEqual({
+      ok: false,
+      error: "max turns",
+      metrics: { durationMs: 2_000, numTurns: 12, inputTokens: 77, outputTokens: 5 },
+    });
   });
 
   it("reports an error result, a non-zero exit and output without a result event as failures", async () => {
@@ -162,12 +224,13 @@ describe("runClaude", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const child = fakeChild();
-      const done = runClaude({ ...INPUT, timeoutMs: 120_000 }, { ...DEPS, spawn: spawnReturning(child) });
+      const done = runClaude({ ...INPUT, timeoutMs: 120_000 }, { ...DEPS, spawn: spawnReturning(child), now: clock(120_000) });
       await new Promise((resolve) => setImmediate(resolve));
 
       await vi.advanceTimersByTimeAsync(120_001);
 
-      await expect(done).resolves.toEqual({ ok: false, error: "timeout" });
+      // AI-AC-21: 타임아웃은 토큰을 알 수 없지만 걸린 시간은 남긴다
+      await expect(done).resolves.toEqual({ ok: false, error: "timeout", metrics: { durationMs: 120_000 } });
       expect(child.kill).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

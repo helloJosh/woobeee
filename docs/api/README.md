@@ -158,8 +158,8 @@ claim 이 준 `attempt` 가 현재와 같을 때만 받는다(`409 ai_staleAttem
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | POST | `/internal/ai/requests/{id}/claim` | 처리 시작. 이미 처리됐거나 리스가 살아 있으면 `409 ai_notClaimable`. 응답에 `attempt`, `text`, `imageKeys` |
-| POST | `/internal/ai/requests/{id}/complete` | 처리 완료(`{attempt, summary}`) → `DRAFTED` |
-| POST | `/internal/ai/requests/{id}/fail` | 실패 보고(`{attempt, error}`) → 3회 미만 재발행, 3회째 `DEAD` + DLQ |
+| POST | `/internal/ai/requests/{id}/complete` | 처리 완료(`{attempt, summary, metrics?}`) → `DRAFTED`. 받아들인 보고는 `ai_request_runs` 에 한 줄 남는다(AI-AC-21) |
+| POST | `/internal/ai/requests/{id}/fail` | 실패 보고(`{attempt, error, metrics?}`) → 3회 미만 재발행, 3회째 `DEAD` + DLQ. `metrics` 는 `{durationMs, numTurns, inputTokens, outputTokens, cacheReadTokens, cacheCreationTokens, costUsd}` 이고 전부 선택이다 |
 | POST | `/internal/ai/requests/{id}/proposals/round-products` | 상품 제안 기록(`{attempt, roundId, items[]}`) — 등록하지 않는다 |
 | POST | `/internal/ai/requests/{id}/proposals/tasks` | 할 일 제안 기록(`{attempt, task}`) — 등록하지 않는다 |
 | GET | `/internal/ai/requests/{id}/pokemon/rounds?attempt=` | 요청자가 연 차수 |

@@ -110,7 +110,8 @@ art-market-place
 (`docs/ai/PRD.md`, ADR-005). 요청과 `ai_outbox` 를 한 트랜잭션에 저장하고, 발행기가 Kafka `ai.request.v1` 로
 보낸다. 별도 컨테이너 `ai-worker`(Node/TS)가 한 번에 하나씩 소비해 app-mvc 내부 API(`/internal/ai/**`)로
 claim → `claude -p`(MCP 서버 `woobeee`) → 제안 기록 → complete 한다. 반영은 승인 시 `AiActionApplier` 가
-요청자 권한으로 `PokemonService`·`ScheduleService` 를 호출해서만 일어난다.
+요청자 권한으로 `PokemonService`·`ScheduleService` 를 호출해서만 일어난다. 워커의 complete·fail 보고에는 실행 지표(걸린 시간·토큰·비용)가
+함께 오고, 받아들인 보고마다 `ai_request_runs` 에 한 줄 남긴다(AI-AC-21) — 기록만 하고 화면으로 내보내지 않는다.
 
 ### `_common`
 

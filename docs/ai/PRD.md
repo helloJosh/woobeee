@@ -39,6 +39,7 @@ Claude Code(`claude -p`)가 MCP 도구로 **공동구매 차수 상품**과 **�
 | AI-AC-18 | 프런트 화면 로직 | 이미지 사전 검증은 서버와 같은 한도, 폴링은 진행 중 상태에서만, 진행 중이면 제출을 막는다, 제안 0건은 "제안 없음" |
 | AI-AC-20 | 대상 차수 | 차수 관리 모달은 글 맨 위에 `[대상 차수 #id · 이름 · 통화]` 한 줄을 붙여 보내고(이미지만 보내도 붙는다), 화면에는 그 줄을 숨겨 보인다. 워커 프롬프트는 이 줄을 대상 차수로 읽되 `list_my_rounds` 로 내 차수인지 먼저 확인하게 한다 — 등록은 여전히 승인 시 요청자 권한으로 검증된다. 일정 모달은 대상 줄이 없다. 승인으로 등록되면 모달 뒤의 화면이 목록을 다시 읽는다 |
 | AI-AC-19 | 직렬 처리 | 워커는 이벤트를 한 번에 하나씩 끝까지 처리한다(파티션 1·소비자 1·병렬 없음). 긴 처리 중에도 heartbeat 를 보내 리밸런스가 나지 않는다 |
+| AI-AC-21 | 실행 기록 | 워커는 complete·fail 보고에 실행 지표(`metrics`: 걸린 시간·턴 수·입력/출력/캐시 토큰·비용)를 함께 싣고, app-mvc 는 **받아들인 보고마다** `ai_request_runs` 에 한 줄(`COMPLETED`·`FAILED`)을 남긴다. 지표는 전부 선택이다 — 없거나 일부만 와도 보고는 받아들이고 빈 값으로 남긴다(타임아웃은 걸린 시간만 안다). 펜싱에 걸린 보고(AI-AC-06)는 남기지 않는다. 걸린 시간은 워커가 잰 벽시계 시간이고, 리스 만료로 스위퍼가 실패 처리한 실행은 보고가 없으므로 기록도 없다. 기록만 하고 화면·API 로 내보내지 않는다 |
 
 ## 테스트 매핑
 
@@ -57,6 +58,42 @@ Claude Code(`claude -p`)가 MCP 도구로 **공동구매 차수 상품**과 **�
 | AI-AC-16·19 | `ai-worker/test/handler.test.ts`, `consumer.test.ts`, `claudeRunner.test.ts`, `internalApi.test.ts` |
 | AI-AC-17 | `ai-worker/test/mcpTools.test.ts`, `mcpConfig.test.ts`, `prompt.test.ts`, `scripts/smoke-mcp.mjs` |
 | AI-AC-18·20 | `front/lib/ai.test.ts` (대상 줄은 `ai-worker/test/prompt.test.ts` 도) |
+| AI-AC-21 | `AiWorkerServiceTest`(`AI_AC_21_*`), `ai-worker/test/claudeRunner.test.ts`·`handler.test.ts`·`internalApi.test.ts`(`AI_AC_21 …`), 스키마는 `SchemaValidationTest` |
 
 `AiPipelineIntegrationTest` 는 테스트 트랜잭션으로 감싸지 않고 `market_test` 에 실제로 쓰고 지운다 — 서비스가 던진 예외가
 서비스의 트랜잭션을 되돌리는지가 핵심이라 감싸면 증명이 되지 않는다. 시작 전에 DB 이름이 `market_test` 인지 확인한다.
+
+## 운영 지표 (기록만 한다)
+
+결과 품질·응답시간·비용·실패 사례를 **기록**한다. 집계 화면이나 API 는 없고, 아래 쿼리로 직접 본다. 이 수치로 프롬프트나
+모델을 바꾸는 개선은 아직 하지 않았다.
+
+| 지표 | 어디에 남나 |
+| --- | --- |
+| 결과 품질(승인율) | `ai_request_actions.status` — 제안마다 `PENDING`·`APPLIED`(승인)·`REJECTED`(거절) |
+| 응답시간 | `ai_request_runs.duration_ms`(claude 실행 한 번), 접수부터 제안까지는 `ai_request_runs.created_at − ai_requests.created_at` |
+| 비용 | `ai_request_runs` 의 토큰 네 종류와 `cost_usd`. `cost_usd` 는 claude 가 알려 주는 **API 요금 기준 환산값**이다 — 구독 로그인(`CLAUDE_CODE_OAUTH_TOKEN`)으로 돌면 실제 청구액이 아니다 |
+| 실패 사례 | `ai_request_runs.outcome = 'FAILED'` 와 `ai_requests.last_error`·`attempts`, 재시도 소진은 `ai.request.dlq` |
+
+```sql
+-- 승인율: 결정이 난 제안 중 승인된 비율
+SELECT type,
+       count(*) FILTER (WHERE status = 'APPLIED')  AS applied,
+       count(*) FILTER (WHERE status = 'REJECTED') AS rejected,
+       count(*) FILTER (WHERE status = 'PENDING')  AS pending,
+       round(100.0 * count(*) FILTER (WHERE status = 'APPLIED')
+             / NULLIF(count(*) FILTER (WHERE status IN ('APPLIED', 'REJECTED')), 0), 1) AS approval_pct
+  FROM ai_request_actions
+ GROUP BY type;
+
+-- 응답시간(실행 한 번)과 비용
+SELECT outcome,
+       count(*)                                                          AS runs,
+       percentile_cont(0.5)  WITHIN GROUP (ORDER BY duration_ms)         AS p50_ms,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms)         AS p95_ms,
+       round(avg(input_tokens + cache_read_tokens + cache_creation_tokens)) AS avg_input_tokens,
+       round(avg(output_tokens))                                         AS avg_output_tokens,
+       sum(cost_usd)                                                     AS total_cost_usd
+  FROM ai_request_runs
+ GROUP BY outcome;
+```

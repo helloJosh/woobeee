@@ -58,6 +58,21 @@ describe("internal api client", () => {
     await expect(api(conflict as unknown as typeof fetch).fail("r1", 1, "x")).resolves.toBeUndefined();
   });
 
+  it("AI_AC_21 carries the run metrics in the complete and fail bodies", async () => {
+    const fetchFn = vi.fn(async () => ok(null));
+    const client = api(fetchFn as unknown as typeof fetch);
+    const metrics = { durationMs: 41_250, numTurns: 6, inputTokens: 1200, outputTokens: 340, costUsd: 0.03125 };
+
+    await client.complete("r1", 2, "요약", metrics);
+    await client.fail("r1", 2, "timeout", { durationMs: 600_000 });
+
+    const bodies = fetchFn.mock.calls.map((c) => JSON.parse(((c as unknown as [string, RequestInit])[1].body as string)));
+    expect(bodies).toEqual([
+      { attempt: 2, summary: "요약", metrics },
+      { attempt: 2, error: "timeout", metrics: { durationMs: 600_000 } },
+    ]);
+  });
+
   it("throws when a complete report cannot be delivered", async () => {
     const fetchFn = vi.fn(async () => status(500));
 

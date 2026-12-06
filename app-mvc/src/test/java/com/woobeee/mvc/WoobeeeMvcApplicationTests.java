@@ -4,6 +4,7 @@ import com.woobeee.core.token.TokenStore;
 import com.woobeee.mvc.ai.repository.AiActionRepository;
 import com.woobeee.mvc.ai.repository.AiOutboxRepository;
 import com.woobeee.mvc.ai.repository.AiRequestRepository;
+import com.woobeee.mvc.ai.repository.AiRequestRunRepository;
 import com.woobeee.mvc.auth.repository.MemberRepository;
 import com.woobeee.mvc.auth.service.AuthService;
 import com.woobeee.mvc.auth.service.TokenService;
@@ -57,6 +58,9 @@ class WoobeeeMvcApplicationTests {
 
     @MockitoBean
     private AiActionRepository aiActionRepository;
+
+    @MockitoBean
+    private AiRequestRunRepository aiRequestRunRepository;
 
     @MockitoBean
     private CategoryRepository categoryRepository;

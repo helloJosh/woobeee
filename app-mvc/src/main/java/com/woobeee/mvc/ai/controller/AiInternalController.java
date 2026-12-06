@@ -37,13 +37,13 @@ public class AiInternalController {
 
     @PostMapping("/requests/{id}/complete")
     public ApiResponse<Void> complete(@PathVariable UUID id, @RequestBody CompleteRequest request) {
-        workerService.complete(id, request.attempt(), request.summary());
+        workerService.complete(id, request.attempt(), request.summary(), request.metrics());
         return ApiResponse.success("AI request completed");
     }
 
     @PostMapping("/requests/{id}/fail")
     public ApiResponse<Void> fail(@PathVariable UUID id, @RequestBody FailRequest request) {
-        workerService.fail(id, request.attempt(), request.error());
+        workerService.fail(id, request.attempt(), request.error(), request.metrics());
         return ApiResponse.success("AI request failure recorded");
     }
 

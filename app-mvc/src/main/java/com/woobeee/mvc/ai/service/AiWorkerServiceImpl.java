@@ -1,11 +1,15 @@
 package com.woobeee.mvc.ai.service;
 
+import com.woobeee.mvc.ai.api.request.RunMetrics;
 import com.woobeee.mvc.ai.api.response.ClaimResponse;
 import com.woobeee.mvc.ai.config.AiProperties;
+import com.woobeee.mvc.ai.entity.AiRequestRuns;
 import com.woobeee.mvc.ai.entity.AiRequestStatus;
 import com.woobeee.mvc.ai.entity.AiRequests;
+import com.woobeee.mvc.ai.entity.AiRunOutcome;
 import com.woobeee.mvc.ai.exception.AiErrorCode;
 import com.woobeee.mvc.ai.repository.AiRequestRepository;
+import com.woobeee.mvc.ai.repository.AiRequestRunRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +23,7 @@ public class AiWorkerServiceImpl implements AiWorkerService {
     private static final int MAX_SUMMARY_LENGTH = 4000;
 
     private final AiRequestRepository requestRepository;
+    private final AiRequestRunRepository runRepository;
     private final AiFailureHandler failureHandler;
     private final AiProperties properties;
 
@@ -35,17 +40,20 @@ public class AiWorkerServiceImpl implements AiWorkerService {
 
     @Override
     @Transactional
-    public void complete(UUID id, int attempt, String summary) {
+    public void complete(UUID id, int attempt, String summary, RunMetrics metrics) {
         String clean = summary == null ? "" : summary.length() > MAX_SUMMARY_LENGTH
                 ? summary.substring(0, MAX_SUMMARY_LENGTH) : summary;
-        if (requestRepository.complete(id, attempt, clean, LocalDateTime.now()) == 0) {
+        LocalDateTime now = LocalDateTime.now();
+        if (requestRepository.complete(id, attempt, clean, now) == 0) {
             throw whyRejected(id, attempt);
         }
+        // 펜싱을 통과한 보고만 남긴다 — 늦게 온 이전 시도의 지표가 섞이지 않는다(AI-AC-21)
+        runRepository.save(AiRequestRuns.record(id, attempt, AiRunOutcome.COMPLETED, metrics, now));
     }
 
     @Override
     @Transactional
-    public void fail(UUID id, int attempt, String error) {
+    public void fail(UUID id, int attempt, String error, RunMetrics metrics) {
         AiRequests request = requestRepository.findById(id).orElseThrow(AiErrorCode.NOT_CLAIMABLE::asException);
         if (request.getAttempts() != attempt) {
             throw AiErrorCode.STALE_ATTEMPT.asException();
@@ -53,7 +61,9 @@ public class AiWorkerServiceImpl implements AiWorkerService {
         if (request.getStatus() != AiRequestStatus.PROCESSING) {
             throw AiErrorCode.NOT_CLAIMABLE.asException();
         }
-        failureHandler.failOrDie(request, error == null ? "" : error, LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        runRepository.save(AiRequestRuns.record(id, attempt, AiRunOutcome.FAILED, metrics, now));
+        failureHandler.failOrDie(request, error == null ? "" : error, now);
     }
 
     /** 늦게 온 이전 시도의 보고인지(attempt 불일치), 이미 끝난 요청인지를 가려 알려 준다. */

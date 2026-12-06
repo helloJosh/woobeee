@@ -1,5 +1,6 @@
 package com.woobeee.mvc.ai.service;
 
+import com.woobeee.mvc.ai.api.request.RunMetrics;
 import com.woobeee.mvc.ai.api.response.ClaimResponse;
 
 import java.util.UUID;
@@ -10,7 +11,8 @@ public interface AiWorkerService {
     /** 잡을 수 없으면(이미 처리됐거나 리스가 살아 있음) 409 {@code ai_notClaimable}. */
     ClaimResponse claim(UUID id);
 
-    void complete(UUID id, int attempt, String summary);
+    /** {@code metrics} 는 없어도 된다(null). 받아들인 보고마다 실행 기록이 한 줄 남는다(AI-AC-21). */
+    void complete(UUID id, int attempt, String summary, RunMetrics metrics);
 
-    void fail(UUID id, int attempt, String error);
+    void fail(UUID id, int attempt, String error, RunMetrics metrics);
 }
